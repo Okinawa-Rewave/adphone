@@ -7,7 +7,16 @@
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web",
+    "web": "node scripts/build-recovery.mjs && node scripts/serve-recovery.mjs",
+    "web:expo": "expo start --web",
+    "recovery:build": "node scripts/build-recovery.mjs",
+    "recovery:data": "node scripts/recovery-data.mjs",
+    "recovery:simulate": "node scripts/simulate-recovery.mjs",
+    "recovery:test": "vitest run recovery",
+    "recovery:check": "node scripts/build-recovery.mjs && node scripts/check-recovery.mjs",
+    "recovery:mesh": "node scripts/build-recovery.mjs && node scripts/check-recovery-mesh.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },
   "dependencies": {
@@ -60,10 +69,15 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@mapbox/vector-tile": "2.0.4",
     "@types/react": "~19.0.10",
+    "esbuild": "0.25.12",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~9.2.0",
-    "typescript": "~5.8.3"
+    "pbf": "4.0.1",
+    "playwright-core": "1.62.1",
+    "typescript": "~5.8.3",
+    "vitest": "3.2.6"
   },
   "private": true
 }

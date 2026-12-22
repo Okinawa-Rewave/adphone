@@ -42,7 +42,7 @@ const MAX_BYTES = 500;
 export function encodePayload(p: PostPayload): string {
   const encoder = new TextEncoder();
   const type = TYPE_CODE[p.disasterType] ?? "O";
-  const dmg = p.damageLevel ? DMG_CODE[p.damageLevel] : "--";
+  const dmg = p.damageLevel ? DMG_CODE[p.damageLevel] ?? "--" : "--";
   const loc =
     p.lat != null && p.lon != null
       ? `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`
@@ -108,7 +108,7 @@ export function payloadToNotificationItem(
   const date = new Date(tsMs);
   const time = date.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
 
-  const dmgLabel = p.damageLevel ? LEVEL_CONFIG[p.damageLevel].label : null;
+  const dmgLabel = p.damageLevel && p.damageLevel !== "manual" ? LEVEL_CONFIG[p.damageLevel]?.label : null;
   const text = dmgLabel ? `[${dmgLabel}] ${p.text}` : p.text;
 
   const location =

@@ -5,6 +5,7 @@
 export const Design = {
   /** 角丸（やわらかく安心感） */
   radius: {
+    xs: 6,
     sm: 12,
     md: 16,
     lg: 20,

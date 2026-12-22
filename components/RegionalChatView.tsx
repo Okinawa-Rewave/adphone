@@ -45,11 +45,12 @@ interface Profile {
 
 interface Props {
   onlineCount?: number;
+  initialChannel?: "cloud" | "lpwa";
 }
 
-export function RegionalChatView({ onlineCount }: Props) {
+export function RegionalChatView({ onlineCount, initialChannel = "cloud" }: Props) {
   const { isOnline } = useOnline();
-  const [chatChannel, setChatChannel] = useState<"cloud" | "lpwa">("cloud");
+  const [chatChannel, setChatChannel] = useState<"cloud" | "lpwa">(initialChannel);
   const [uid, setUid] = useState("");
   const [profile, setProfile] = useState<Profile>({
     nickname: "匿名",

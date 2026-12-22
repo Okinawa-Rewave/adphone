@@ -12,7 +12,10 @@
       "assets/**/*"
     ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "現在地と避難先、周辺の通信状況を地図で確認するために位置情報を使います。"
+      }
     },
     "android": {
       "adaptiveIcon": {

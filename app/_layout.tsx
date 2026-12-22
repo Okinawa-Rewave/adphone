@@ -16,23 +16,9 @@ import { CreatePostModal } from "@/components/CreatePostModal";
 import { BleToFeedBridge } from "@/components/BleToFeedBridge";
 
 import { useEffect } from "react";
-import { PermissionsAndroid, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { initTrustSystem } from "@/lib/userTrust";
-
-async function requestPermissions() {
-  if (Platform.OS === "android") {
-    try {
-      await PermissionsAndroid.requestMultiple([
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-        PermissionsAndroid.PERMISSIONS.CAMERA,
-      ]);
-    } catch (err) {
-      console.warn("Permission error:", err);
-    }
-  }
-}
 
 /** SideDrawer・CreatePostModal・BleToFeedBridge をルートに配置するラッパー */
 function RootOverlays() {
@@ -48,7 +34,6 @@ function RootOverlays() {
 
 export default function RootLayout() {
   useEffect(() => {
-    requestPermissions();
     initTrustSystem().catch(console.warn);
   }, []);
 
@@ -74,6 +59,7 @@ export default function RootLayout() {
                   <Stack.Screen name="chat/[id]" />
                   <Stack.Screen name="notifications" />
                   <Stack.Screen name="map/index" />
+                  <Stack.Screen name="recovery" />
                   <Stack.Screen name="camera/index" />
                   <Stack.Screen name="settings/index" />
                   <Stack.Screen name="settings/profile" />

@@ -9,7 +9,8 @@ import {
   Linking,
 } from "react-native";
 import { Link, useRouter } from "expo-router";
-import { Phone, RefreshCw } from "lucide-react-native";
+import { MapPinned, Phone, RefreshCw } from "lucide-react-native";
+import { useBleContext } from "@/contexts/BleContext";
 import { Design } from "@/constants/Design";
 import { MobileFrame } from "@/components/MobileFrame";
 import { AppBar } from "@/components/AppBar";
@@ -21,6 +22,7 @@ const MIN_SPIN_MS = 500;
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { bleState, piInfo } = useBleContext();
   const { items, markRead, signPost, toggleHelpful, disagreePost, refresh } = useNotifications();
   const [refreshing, setRefreshing] = useState(false);
   const startedAtRef = useRef<number | null>(null);
@@ -45,6 +47,15 @@ export default function HomeScreen() {
   return (
     <MobileFrame>
       <AppBar title="Adphone" showBack={false} />
+      <TouchableOpacity accessibilityRole="button" onPress={() => router.push("/recovery")}
+        style={{flexDirection:"row",alignItems:"center",gap:12,paddingVertical:13,paddingHorizontal:16,backgroundColor:"#E1F5EE"}}>
+        <MapPinned color="#00685C" size={24} />
+        <View style={{flex:1}}>
+          <Text style={{fontSize:17,fontWeight:"700",color:"#07564D"}}>通信・避難マップ</Text>
+          <Text style={{fontSize:14,color:"#344D56"}}>{bleState === "connected" && piInfo ?
+            "手元の局に接続中・送達状況を確認" : "圏外でも現在地・周囲・避難先を確認"}</Text>
+        </View>
+      </TouchableOpacity>
 
       {/* フィルタータブ（現在地 / 全国） */}
       <View style={styles.filterBar}>
