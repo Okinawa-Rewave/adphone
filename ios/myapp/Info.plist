@@ -51,6 +51,8 @@
       <key>NSAllowsLocalNetworking</key>
       <true/>
     </dict>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>現在地と避難先、周辺の通信状況を地図で確認するために位置情報を使います。</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>このアプリはBluetooth接続を利用します。</string>
     <key>NSUserActivityTypes</key>

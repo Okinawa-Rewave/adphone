@@ -1,5 +1,5 @@
 import type { RawPacket } from '../types/RawPacket'
-import type { VerifyFn }  from '../types/ExternalFns'
+import type { VerifyFn }  from './ExternalFns'
 import { LocalDB }        from './localDB'
 import { detectOutlier }  from './outlier'
 

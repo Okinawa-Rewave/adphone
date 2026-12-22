@@ -20,6 +20,11 @@ type BleContextValue = {
   bleState: BleState;
   receivedMessages: string[];
   connectedCount: number;
+  nodesAt: number;
+  metaAt: number;
+  scanEmptyAt: number;
+  session: number;
+  radioError: string;
   discoveredDevices: BleDevice[];
   /** 送ったメッセージの配送状態（sendText が返したキー → 状態） */
   deliveryStatus: Record<string, DeliveryInfo>;

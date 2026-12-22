@@ -19,6 +19,10 @@
  */
 
 export const MAGIC = 0xad;
+export const SERVICE_UUID = "ad000001-ad00-ad00-ad00-ad0000000001";
+export const TX_CHAR_UUID = "ad000001-ad00-ad00-ad00-ad0000000002";
+export const RX_CHAR_UUID = "ad000001-ad00-ad00-ad00-ad0000000003";
+export const META_CHAR_UUID = "ad000001-ad00-ad00-ad00-ad0000000004";
 export const VERSION = 2;
 export const CHUNK_MAX = 180;
 export const CHUNK_HEADER = 3;

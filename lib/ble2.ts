@@ -11,10 +11,12 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
-import { PermissionsAndroid, Platform } from "react-native";
+import { AppState, PermissionsAndroid, Platform } from "react-native";
+import { isAddr } from "@/recovery/contact";
 import { BleManager, type Subscription } from "react-native-ble-plx";
 import {
   BROADCAST,
+  SERVICE_UUID, TX_CHAR_UUID, RX_CHAR_UUID, META_CHAR_UUID,
   Kind,
   Reassembler,
   chunk,
@@ -30,10 +32,7 @@ import {
   type Frame,
 } from "@/lib/bleProtocol";
 
-export const SERVICE_UUID = "ad000001-ad00-ad00-ad00-ad0000000001";
-export const TX_CHAR_UUID = "ad000001-ad00-ad00-ad00-ad0000000002";
-export const RX_CHAR_UUID = "ad000001-ad00-ad00-ad00-ad0000000003";
-export const META_CHAR_UUID = "ad000001-ad00-ad00-ad00-ad0000000004";
+export { SERVICE_UUID, TX_CHAR_UUID, RX_CHAR_UUID, META_CHAR_UUID };
 
 export type { DeliveryState } from "@/lib/bleProtocol";
 export { BROADCAST } from "@/lib/bleProtocol";
@@ -67,9 +66,13 @@ export type PiInfo = {
 export type MeshNode = {
   addr: number;
   name: string;
-  role: string;
+  role: string | null;
   hops: number | null;
   heard_sec: number | null;
+  seen_sec?: number | null;
+  direct_sec?: number | null;
+  t_ok?: number;
+  known?: boolean;
 };
 
 export type ReceivedMessage = {
@@ -98,6 +101,11 @@ type Snapshot = {
   deliveryStatus: Record<string, DeliveryInfo>;
   piInfo: PiInfo | null;
   nodes: MeshNode[];
+  nodesAt: number;
+  metaAt: number;
+  scanEmptyAt: number;
+  session: number;
+  radioError: string;
 };
 
 const MAX_MESSAGES = 200;
@@ -128,6 +136,11 @@ class AdrenBleClient {
     deliveryStatus: {},
     piInfo: null,
     nodes: [],
+    nodesAt: 0,
+    metaAt: 0,
+    scanEmptyAt: 0,
+    session: 0,
+    radioError: "",
   };
   private listeners = new Set<() => void>();
   private connectionListeners = new Set<ConnectionChangeListener>();
@@ -242,17 +255,21 @@ class AdrenBleClient {
   // ── スキャン ────────────────────────────────────────────
   startScan = async () => {
     if (this.snap.bleState !== "disconnected") return;
+    this.set({ discoveredDevices: [], bleState: "scanning", radioError: "", scanEmptyAt: 0 });
     try {
       if (!(await ensurePermissions())) {
         console.warn("[BLE] Bluetooth の権限がありません");
+        this.set({ bleState: "disconnected", radioError: "Bluetoothの権限を設定で確認してください。" });
         return;
       }
       await this.load();
       const manager = this.getManager();
-      this.set({ discoveredDevices: [], bleState: "scanning" });
+      const started = Date.now();
       await manager.startDeviceScan(null, { allowDuplicates: false }, (error, device) => {
+        if (this.snap.bleState !== "scanning") return;
         if (error) {
           console.warn("[BLE] scan error", error.message);
+          this.set({ radioError: "検索できません。Bluetoothと権限を確認してください。" });
           this.stopScan();
           return;
         }
@@ -265,10 +282,16 @@ class AdrenBleClient {
           discoveredDevices: [...this.snap.discoveredDevices, { id: device.id, name, rssi: device.rssi }],
         });
       });
-      this.scanTimer = setTimeout(() => this.stopScan(), SCAN_SECONDS * 1000);
+      this.scanTimer = setTimeout(() => {
+        if (this.snap.bleState !== "scanning") return;
+        if (!this.snap.discoveredDevices.length && !this.snap.radioError &&
+            AppState.currentState === "active" && Date.now() - started < 15000)
+          this.set({ scanEmptyAt: Date.now() });
+        this.stopScan();
+      }, SCAN_SECONDS * 1000);
     } catch (err) {
       console.error("[BLE] scan error", err);
-      this.set({ bleState: "disconnected" });
+      this.set({ bleState: "disconnected", radioError: "検索できません。Bluetoothと権限を確認してください。" });
     }
   };
 
@@ -281,9 +304,11 @@ class AdrenBleClient {
 
   // ── 接続 ────────────────────────────────────────────────
   connectToDevice = async (deviceId: string) => {
+    if (this.snap.bleState === "connecting" || this.snap.bleState === "connected") return;
+    this.stopScan();
+    this.set({ bleState: "connecting", scanEmptyAt: 0, radioError: "" });
     const manager = this.getManager();
     await this.load();
-    this.stopScan();
     const MAX_ATTEMPTS = 3;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
@@ -300,20 +325,31 @@ class AdrenBleClient {
         this.stream = 1 + Math.floor(Math.random() * 255);
         this.reasm = new Reassembler();
         this.subs.forEach((s) => s.remove());
+        const session = this.snap.session + 1;
+        this.set({ session, nodes: [], nodesAt: 0, metaAt: 0, piInfo: null, connectedCount: 1 });
         this.subs = [
           manager.monitorCharacteristicForDevice(deviceId, SERVICE_UUID, RX_CHAR_UUID, (err, c) => {
-            if (err || !c?.value) return;
+            if (err || !c?.value || this.snap.session !== session) return;
             this.onNotify(fromBase64(c.value));
           }),
           manager.monitorCharacteristicForDevice(deviceId, SERVICE_UUID, META_CHAR_UUID, (err, c) => {
-            if (err || !c?.value) return;
-            this.set({ connectedCount: fromBase64(c.value)[0] ?? 0 });
+            if (err || !c?.value || this.snap.session !== session) return;
+            const bytes = fromBase64(c.value);
+            if (bytes.length === 1) this.set({ connectedCount: bytes[0], metaAt: Date.now() });
           }),
-          manager.onDeviceDisconnected(deviceId, () => this.onDisconnected()),
+          manager.onDeviceDisconnected(deviceId, () => {
+            if (this.snap.session === session) this.onDisconnected();
+          }),
         ];
 
-        this.set({ bleState: "connected", discoveredDevices: [], connectedCount: 1 });
+        this.set({ bleState: "connected", discoveredDevices: [] });
         this.notifyConnection();
+        // META may have been notified just before the subscription became active.
+        void manager.readCharacteristicForDevice(deviceId, SERVICE_UUID, META_CHAR_UUID).then(c => {
+          if (!c.value || this.snap.session !== session || this.snap.metaAt) return;
+          const bytes = fromBase64(c.value);
+          if (bytes.length === 1) this.set({ connectedCount: bytes[0], metaAt: Date.now() });
+        }).catch(() => {});
         await this.writeFrame({
           kind: Kind.HELLO,
           msgId: 0,
@@ -333,6 +369,7 @@ class AdrenBleClient {
       }
     }
     this.onDisconnected();
+    this.set({ radioError: "接続できませんでした。近くで再検索してください。" });
   };
 
   disconnect = async () => {
@@ -351,7 +388,8 @@ class AdrenBleClient {
     this.subs.forEach((s) => s.remove());
     this.subs = [];
     this.deviceId = null;
-    this.set({ bleState: "disconnected", connectedCount: 0, piInfo: null });
+    this.set({ bleState: "disconnected", connectedCount: 0, piInfo: null, metaAt: 0,
+      nodes: [], nodesAt: 0, session: this.snap.session + 1 });
     this.notifyConnection();
   }
 
@@ -360,9 +398,11 @@ class AdrenBleClient {
     const id = this.deviceId;
     if (!id) return Promise.reject(new Error("not connected"));
     const chunks = chunk(encodeFrame(frame), this.stream);
+    const session = this.snap.session;
     // フレームのチャンクが他のフレームと混ざらないよう、書き込みを 1 列に並べる
     const run = this.writeChain.then(async () => {
       for (const c of chunks) {
+        if (session !== this.snap.session || id !== this.deviceId) throw new Error("connection changed");
         await this.getManager().writeCharacteristicWithResponseForDevice(
           id,
           SERVICE_UUID,
@@ -434,7 +474,7 @@ class AdrenBleClient {
       }
       case Kind.INFO: {
         const info = parseJson<PiInfo>(frame.payload);
-        if (!info) break;
+        if (!info || !isAddr(info.addr)) break;
         // Pi の受信箱が作り直された → 連番を最初から数え直す
         if (this.deviceId && info.last_seq !== undefined && info.last_seq < (this.lastSeq[this.deviceId] ?? 0)) {
           this.lastSeq[this.deviceId] = 0;
@@ -443,9 +483,13 @@ class AdrenBleClient {
         this.set({ piInfo: info });
         break;
       }
-      case Kind.NODES:
-        this.set({ nodes: parseJson<MeshNode[]>(frame.payload) ?? [] });
+      case Kind.NODES: {
+        const nodes = parseJson<MeshNode[]>(frame.payload);
+        if (Array.isArray(nodes)) this.set({
+          nodes: nodes.filter(n => n && isAddr(n.addr)), nodesAt: Date.now(),
+        });
         break;
+      }
     }
   }
 
@@ -462,7 +506,10 @@ class AdrenBleClient {
       dest: frame.dest,
       text: utf8Decode(frame.payload),
     };
-    this.set({ receivedMessages: [msg.text, ...this.snap.receivedMessages].slice(0, MAX_MESSAGES) });
+    // Area check-ins never enter the general message history.
+    if (!msg.text.startsWith("ADZN|") && !msg.text.startsWith("ADCK|")) {
+      this.set({ receivedMessages: [msg.text, ...this.snap.receivedMessages].slice(0, MAX_MESSAGES) });
+    }
     this.messageListeners.forEach((l) => l(msg));
   }
 }

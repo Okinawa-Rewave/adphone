@@ -3,7 +3,7 @@ import { handleReceive, ReceiveResult }   from './services/receiveHandler'
 import { computeScores }   from './services/scoreEngine'
 import type { RawPacket }  from './types/RawPacket'
 import type { ScoredEvent } from './types/ScoredEvent'
-import type { VerifyFn }   from './types/ExternalFns'
+import type { VerifyFn }   from './services/ExternalFns'
 
 export class TrustMapEngine {
   private db       = new LocalDB()
@@ -42,6 +42,6 @@ export class TrustMapEngine {
 
 export type { RawPacket, Category }  from './types/RawPacket'
 export type { ScoredEvent }          from './types/ScoredEvent'
-export type { VerifyFn }             from './types/ExternalFns'
+export type { VerifyFn }             from './services/ExternalFns'
 export type { ReceiveResult }        from './services/receiveHandler'
 export { toStars }                   from './services/scoreEngine'

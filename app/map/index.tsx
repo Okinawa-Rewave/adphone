@@ -28,56 +28,8 @@ import shelterData from '../../assets/shelters.json';
 import { appendMapSaveHistory, type MapSaveHistoryItem } from '../../lib/mapSaveHistory';
 
 // ── TrustMap（アプリ全体シングルトン）──────────────
-import type { RawPacket, ScoredEvent } from '../../trustmap-scoring/src/index';
-import { trustMapEngine } from '../../lib/trustmap';
+import type { ScoredEvent } from '../../trustmap-scoring/src/index';
 import { useDisasterReport } from '../../contexts/DisasterReportContext';
-
-// ── ダミーパケット（動作確認用・本番では削除）────
-const NOW = Date.now() / 1000;
-const DUMMY_PACKETS: RawPacket[] = [
-  {
-    id: 'a1', category: 'flood', severity: 4,
-    lat: 35.6580, lng: 139.7000,
-    timestamp: NOW - 300, issuerType: 0,
-    pubkey: 'pk', signature: 'sig', note: '道路が浸水',
-  },
-  {
-    id: 'a2', category: 'flood', severity: 3,
-    lat: 35.6583, lng: 139.7005,
-    timestamp: NOW - 600, issuerType: 0,
-    pubkey: 'pk', signature: 'sig',
-  },
-  {
-    id: 'a3', category: 'flood', severity: 4,
-    lat: 35.6577, lng: 139.6995,
-    timestamp: NOW - 120, issuerType: 1,
-    pubkey: 'pk', signature: 'sig', note: '消防署確認済み',
-  },
-  {
-    id: 'b1', category: 'fire', severity: 4,
-    lat: 35.6620, lng: 139.7050,
-    timestamp: NOW - 90, issuerType: 0,
-    pubkey: 'pk', signature: 'sig', note: '住宅街で火災発生',
-  },
-  {
-    id: 'c1', category: 'road_block', severity: 2,
-    lat: 35.6540, lng: 139.6980,
-    timestamp: NOW - 1200, issuerType: 0,
-    pubkey: 'pk', signature: 'sig', note: '土砂で通行止め',
-  },
-  {
-    id: 'd1', category: 'injured', severity: 3,
-    lat: 35.6600, lng: 139.7020,
-    timestamp: NOW - 200, issuerType: 0,
-    pubkey: 'pk', signature: 'sig', note: '足をけがした人がいる',
-  },
-  {
-    id: 'd2', category: 'injured', severity: 4,
-    lat: 35.6602, lng: 139.7022,
-    timestamp: NOW - 300, issuerType: 0,
-    pubkey: 'pk', signature: 'sig', note: '動けない状態',
-  },
-];
 
 const SELF_ID = 'userA';
 type Mode = 'walk' | 'car';
@@ -209,7 +161,7 @@ export default function App() {
 
   const [destination,        setDestination]        = useState<Destination | null>(null);
   const [pendingDestination, setPendingDestination] = useState<Destination | null>(null);
-  const { disasterEvents, refreshScores } = useDisasterReport();
+  const { disasterEvents } = useDisasterReport();
   const [showMapGuide, setShowMapGuide] = useState(true);
 
   // ── オフラインタイルDL進捗（pending DL含む）────────
@@ -379,16 +331,6 @@ export default function App() {
   useEffect(() => {
     latestUserPosRef.current = userPos;
   }, [userPos]);
-
-  // ── ダミーパケットを共有エンジンに投入（動作確認用・本番では削除）──
-  useEffect(() => {
-    (async () => {
-      for (const p of DUMMY_PACKETS) {
-        await trustMapEngine.onReceive(p);
-      }
-      refreshScores();
-    })();
-  }, []);
 
   // ── 接続状態を WebView に通知（復帰時のタイル再描画など）────────────
   useEffect(() => {
@@ -695,7 +637,11 @@ export default function App() {
 
   return (
     <MobileFrame>
-      <AppBar title="マップ" subtitle={headerSubText} showBack={false} />
+      <AppBar title="マップ" subtitle={headerSubText} showBack={false}
+        rightAction={<TouchableOpacity accessibilityRole="button" style={{minHeight:44,justifyContent:"center"}}
+          onPress={() => router.push("/recovery")}>
+          <Text style={{color:"#00685C",fontWeight:"700",fontSize:14}}>通信・避難</Text>
+        </TouchableOpacity>} />
 
       <View style={styles.mapContainer}>
         <WebView

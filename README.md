@@ -1,13 +1,48 @@
-# アドフォン（adphone）— 災害時オフライン通信アプリ
+# アドフォン（adphone）
 
-**通信インフラが途絶えた被災地でも、安否・被害・物資の情報をつなぎ続けるモバイルアプリ。**
+災害時の連絡と避難を支援する試作アプリです。**通信・避難マップ**は、スマホやPCのブラウザで試せます。アドフォンの設置場所を知らなくても、災害の種類に合う避難先と、そこまでの徒歩道にある最近の通信記録を一緒に確認できます。
 
-セルラー回線が落ちた状況を前提に、スマートフォン同士を BLE で、拠点間を Raspberry Pi + LPWA（LoRa）で
-中継し、災害情報を伝播させる。平常時はオンライン（Firebase）で動き、圏外になるとローカル DB と
-BLE メッシュへ自動的に切り替わる二層構成をとる。
+> **安全を最優先にしてください。** 訓練の通信状況と通行止めは仮のデータです。実利用画面でも、被害の全容、道路の安全、施設の開設、通信の復旧は確認できません。避難を遅らせず、自治体や現地の指示に従ってください。
 
-- 公式サイト: https://adphone-lp.vercel.app
-- Raspberry Pi 側（BLE ペリフェラル / LPWA ブリッジ）: 別リポジトリ
+## Web版を動かす
+
+Node.js 22.12以降とnpmを用意し、このリポジトリのルートで実行します。Web版の起動にAndroid SDK、Firebaseの設定、アドフォンの実機は不要です。
+
+```sh
+npm ci
+npm run web
+```
+
+同じPCで [通信・避難マップを開く](http://127.0.0.1:4188/) と、名護市の訓練コースが始まります。`npm run web` は起動時にビルドします。コードを変えたら再起動してください。
+
+| 試す操作 | 確認できること |
+|---|---|
+| 「通行止め」→「規制解除」 | 収録道の候補が約370 mから約590 mに変わり、解除で戻る |
+| 「100 m 進む」を3回 →「通信」→「相手局の応答を試す」 | 途絶から受信、個別の応答までの違いを体験できる |
+| 「道順の目安を見る」または「周囲」 | 道の方角、通信記録のある区間、共有された区画と時間を確認できる |
+| 「実際に使う」→「GPSを使う」または「地図で指定」→ 災害の種類 | 訓練データが消え、位置と災害の種類に合う指定緊急避難場所を検索する |
+
+<img src="docs/recovery-phone.png" alt="訓練画面。斜線の途絶区画から青い徒歩道が延び、避難先の旗と経路上の通信記録が見える" width="340">
+
+### スマホで開く・圏外に備える
+
+```sh
+npm run recovery:build
+```
+
+- スマホには `dist/recovery/` の5ファイルを同じ階層に置いたHTTPSサイトのURLを渡します。`/#live` で実利用画面から始められます。サブディレクトリ配信にも対応しています。ローカル開発用の `127.0.0.1` はそのPC専用です。
+- 通信できるうちに実利用画面の「通信」で地図の保存状態を確認し、機内モードでも再表示できるか試します。単体の `dist/recovery/index.html` をPCに保存して直接開くこともできます。
+- Web Bluetoothの利用には対応ブラウザ、権限、対応するPiが必要です。使えない環境でも、手動の出発点指定、地図、訓練、受け取ったエリアコードの読み込みができます。
+- **名護市の津波向け一覧と照合した99地点**を収録しました。5種類の災害ごとの指定は[国土地理院の登録情報](https://www.gsi.go.jp/bousaichiri/hinanbasho.html)に基づきます。渋谷周辺にも道路の一部を収録していますが、避難経路の案内対象外です。最新の指定は[名護市の案内](https://www.city.nago.okinawa.jp/kurashi/2018071900677/)で確認してください。
+
+詳しい使い方、通信表示の意味、プライバシー、制約、地図データの出典、試験手順は [通信・避難マップのガイド](docs/recovery.md) にまとめています。
+
+## スマホアプリと中継局
+
+Expo版ではホームまたは地図から「通信・避難マップ」を開けます。スマホはBluetooth Low Energy（BLE）で手元のRaspberry Piに接続し、拠点間をLPWA（LoRa）で中継します。単独のWeb版はこのマップに機能を絞っています。以下のFirebase、SQLite、投稿、管理画面などはExpo版の構成です。
+
+- [プロジェクトの公式サイト](https://adphone-lp.vercel.app)
+- [Raspberry Pi側のBLE・LPWAブリッジとシミュレーター](https://github.com/kmytomoki/adphone-pi)
 
 ---
 
@@ -78,6 +113,7 @@ BLE メッシュへ自動的に切り替わる二層構成をとる。
 
 | 画面 | 内容 |
 |---|---|
+| 通信・避難マップ (`app/recovery.tsx` と `recovery/`) | 通信の確認、近くのエリア共有、災害別の指定緊急避難場所、徒歩道、訓練 |
 | ホーム (`app/index.tsx`) | 現在の接続状態、緊急情報 |
 | 地図 (`app/map/`) | 避難所・道路の表示、Turf.js + geojson-path-finder による経路探索、オフライン対応 |
 | チャット (`app/chat/`) | Firestore リアルタイム / BLE 経由の地域チャット |
@@ -104,7 +140,7 @@ BLE メッシュへ自動的に切り替わる二層構成をとる。
 
 ### BLE GATT の定義
 
-UUID はアプリ側（`lib/ble2.ts`）と Raspberry Pi 側で共有し、プロトコルの単一情報源としている。
+Web版とExpo版は `lib/bleProtocol.ts` のUUIDとBLE v2のフレーム処理を共用する。Pi側の定義と一致させる。
 
 | Characteristic | UUID | 方向 |
 |---|---|---|
@@ -122,7 +158,7 @@ UUID はアプリ側（`lib/ble2.ts`）と Raspberry Pi 側で共有し、プロ
 | フレームワーク | Expo SDK 53 / React Native 0.79 / React 19 | iOS・Android 両対応。ネイティブ BLE モジュールを使うため dev client（bare 寄り）構成 |
 | 言語 | TypeScript 5.8 | パケット仕様を型で表現し、エンコード時のミスをコンパイル時に落とす |
 | ルーティング | Expo Router v5 | ファイルベース |
-| BLE | react-native-ble-plx / react-native-ble-manager | Android 12+ の権限モデルに対応が必要 |
+| BLE | react-native-ble-plx / Web Bluetooth | Android 12+ の権限モデルに対応が必要 |
 | 地図 | react-native-maps / Turf.js / geojson-path-finder | 経路探索をクライアント側で完結させ、オフラインでも動かすため |
 | オンライン | Firebase 12（Auth / Firestore） | リアルタイム同期を自前で作らない |
 | オフライン | Expo SQLite | 防災データを同梱し、通信ゼロで引けるようにする |
@@ -130,12 +166,12 @@ UUID はアプリ側（`lib/ble2.ts`）と Raspberry Pi 側で共有し、プロ
 
 ---
 
-## セットアップ
+## Expo版のセットアップ
 
-要件: Node.js 20 以上 / Android Studio または Xcode（Expo Go では BLE が動かないため dev client が必要）
+Android Studio または Xcode を用意する。Expo Go では BLE が動かないため dev client が必要。
 
 ```bash
-npm install
+npm ci
 
 npm start          # 開発サーバー（dev client）
 npm run android    # Android 実機・エミュレータ
@@ -174,12 +210,16 @@ eas build --platform ios
 ## ディレクトリ構成
 
 ```
+recovery/               # 通信・避難マップ、徒歩道の探索、Web Bluetooth、訓練
+scripts/                # Web版のビルド、データ整形、ブラウザ・Pi連携テスト
+docs/recovery.md        # マップの使い方、制約、出典
 app/                    # 画面（Expo Router のファイルベースルーティング）
 components/             # 共通 UI コンポーネント
 contexts/               # BLE / 通知 / 災害報告 / UI のグローバル状態
 hooks/                  # useBleConnected など
 lib/
-  ble2.ts               # BLE 操作と UUID 定義
+  ble2.ts               # ネイティブ BLE 操作
+  bleProtocol.ts        # Web版と共通の UUID・フレーム定義
   postToPacket.ts       # 投稿 → RawPacket 変換・決定論的 ID 生成
   userTrust.ts          # 信頼度スコア（SQLite / Firestore 二層）
   trustFeedSync.ts      # オフライン→オンライン復帰時の同期
@@ -191,22 +231,23 @@ trustmap-scoring/       # 信頼度スコアリング（独立パッケージ・
 constants/              # Colors.ts / Design.ts（デザイントークン）
 assets/
   database/bousai.db    # 防災データ（SQLite）
-  geojson/              # roads_all.json / shelters.json
+  roads_all.json        # 既存の道路データ
+  recovery/             # 災害別の指定緊急避難場所、簡略背景地図
 ```
 
 ---
 
 ## テスト
 
-信頼度スコアリングにはユニットテストがある（クラスタリング / 外れ値 / 減衰 / 採点 / codec / 受信処理 / 統合）。
+リポジトリのルートで実行する。ブラウザ試験にはインストール済みのChromeかEdgeを使用する。
 
-```bash
-cd trustmap-scoring
-npm install     # vitest の導入が必要
+```sh
+npm run typecheck
 npm test
+npm run recovery:check
 ```
 
-UI 側の自動テストは未整備。
+Pi側のシミュレーターを用意すると、別々のブラウザ画面から2ホップでの応答、エリア共有、中継局の停止と復旧も試せる。[試験の準備と再現方法](docs/recovery.md#試験と再現方法)を参照。
 
 ---
 
@@ -220,8 +261,6 @@ UI 側の自動テストは未整備。
 
 ---
 
-## 現在の状態
+## 実機試験に向けて
 
-- `lib/ble2.ts` は **スタブ実装**（BLE 無効）になっている。実機の BLE 依存を切り離して開発するための一時措置で、
-  実装本体は git 履歴（`8537bc7`）に残っている。復元する場合は `react-native-ble-manager` の再導入が必要。
-- `trustmap-scoring` は vitest が未インストールのため、そのままでは `npm test` が走らない。
+BLE v2の送受信と配送状態の表示を実装している。シミュレーター上での確認と現地での到達確認は分けて扱う。電波の届き方、実機の互換性、経路の通行可否については、[実地試験のチェック項目](docs/recovery.md#現地で確認すること)を参照。

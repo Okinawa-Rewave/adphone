@@ -1,5 +1,6 @@
 // app/chat/index.tsx — チャットハブ（地域チャット / 個人タブ）
 import React, { useState } from "react";
+import { useLocalSearchParams } from "expo-router";
 import { View, StyleSheet } from "react-native";
 import { MobileFrame } from "@/components/MobileFrame";
 import { AppBar } from "@/components/AppBar";
@@ -9,6 +10,7 @@ import { RegionalChatView } from "@/components/RegionalChatView";
 import { ContactListView } from "@/components/ContactListView";
 
 export default function ChatScreen() {
+  const { channel } = useLocalSearchParams<{ channel?: string }>();
   const [activeTab, setActiveTab] = useState<ChatTab>("regional");
 
   return (
@@ -19,13 +21,12 @@ export default function ChatScreen() {
       <ChatTabSwitch
         activeTab={activeTab}
         onChange={setActiveTab}
-        onlineCount={activeTab === "regional" ? 12 : undefined}
       />
 
       {/* タブコンテンツ */}
       <View style={[styles.content, { paddingBottom: BOTTOM_TAB_HEIGHT }]}>
         {activeTab === "regional" ? (
-          <RegionalChatView onlineCount={12} />
+          <RegionalChatView initialChannel={channel === "lpwa" ? "lpwa" : "cloud"} />
         ) : (
           <ContactListView />
         )}

@@ -1,0 +1,11 @@
+{
+  "name": "アドフォン 通信・避難マップ",
+  "short_name": "アドフォン",
+  "lang": "ja",
+  "start_url": "./#live",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f6f6",
+  "theme_color": "#00685c",
+  "icons": [{"src":"icon.svg","type":"image/svg+xml","sizes":"any","purpose":"any"}]
+}

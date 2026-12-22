@@ -196,7 +196,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         }
       }
 
-      const next = prev.map((x) => {
+      const next = prev.map<NotificationItem>((x) => {
         if (x.id !== id) return x;
         const newSig: Signature = {
           id: `sig-${Date.now()}`,
@@ -231,7 +231,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         castVote(id, target.authorUid, "disagree").catch(() => {});
       }
 
-      const next = prev.map((x) => {
+      const next = prev.map<NotificationItem>((x) => {
         if (x.id !== id) return x;
         const isDisagreeing = x.myVote !== "disagree";
         const prevDisagree = x.disagreeCount ?? 0;
